@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import type { Quiz, Round } from "./content";
-import { BONUS_MS, type PublicState } from "./engine";
+import { BONUS_MS, TAP_INTRO_MS, TAP_MS, isEmoji, type PublicState } from "./engine";
 import { playerLink, type LinkStatus, type PlayerLink } from "./link";
-import { letterStyle, PhotoCarousel } from "./ui";
+import { EmojiPad, letterStyle, PhotoCarousel } from "./ui";
 
 function playerKey(): string {
   const key = "saploc-player-id";
@@ -36,6 +36,10 @@ export function PlayApp({ quiz }: { quiz: Quiz }) {
   const [waited, setWaited] = useState(false);
   const linkRef = useRef<PlayerLink | null>(null);
   const revRef = useRef(-1);
+  const emojiTimes = useRef<number[]>([]);
+  const tapsRef = useRef(0);
+  const sentTaps = useRef(0);
+  const [taps, setTaps] = useState(0);
 
   useEffect(() => {
     if (!room) return;
@@ -99,6 +103,60 @@ export function PlayApp({ quiz }: { quiz: Quiz }) {
     setNote("");
     setSentNote("");
   }, [roundKey]);
+
+  useEffect(() => {
+    if (net?.phase !== "tap-play") {
+      tapsRef.current = 0;
+      sentTaps.current = 0;
+      setTaps(0);
+      return;
+    }
+    const flush = () => {
+      if (tapsRef.current === sentTaps.current) return;
+      sentTaps.current = tapsRef.current;
+      linkRef.current?.send({ t: "taps", id, count: tapsRef.current });
+    };
+    const timer = setInterval(flush, 400);
+    return () => {
+      flush();
+      clearInterval(timer);
+    };
+  }, [net?.phase, id]);
+
+  useEffect(() => {
+    function bump() {
+      if (net?.phase !== "tap-play") return;
+      tapsRef.current += 1;
+      setTaps(tapsRef.current);
+    }
+    function onKey(event: KeyboardEvent) {
+      const target = event.target;
+      if (target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement) return;
+      if (event.code === "Space" || event.key === " ") {
+        if (net?.phase === "tap-play") {
+          event.preventDefault();
+          bump();
+        }
+      }
+    }
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [net?.phase]);
+
+  function sendEmoji(emoji: string) {
+    if (!isEmoji(emoji)) return;
+    const t = Date.now();
+    emojiTimes.current = emojiTimes.current.filter((stamp) => t - stamp < 1000);
+    if (emojiTimes.current.length >= 3) return;
+    emojiTimes.current.push(t);
+    linkRef.current?.send({ t: "emoji", id, emoji });
+  }
+
+  function bumpTap() {
+    if (net?.phase !== "tap-play") return;
+    tapsRef.current += 1;
+    setTaps(tapsRef.current);
+  }
 
   useEffect(() => {
     if (!ready || !net || net.phase !== "question" || pending == null) return;
@@ -244,6 +302,53 @@ export function PlayApp({ quiz }: { quiz: Quiz }) {
             the journey.
           </p>
           {net.reflectionMode && <p>After each city there is a short anonymous prompt.</p>}
+          <EmojiPad name={name} onSend={sendEmoji} />
+        </section>
+      )}
+
+      {room && ready && net && (net.phase === "tap-intro" || net.phase === "tap-play" || net.phase === "tap-result") && (
+        <section className="card tap-wait" data-testid="tap-player">
+          {net.phase === "tap-intro" && (
+            <>
+              <p className="kicker">Tap battle</p>
+              <h1>Get ready</h1>
+              <p>Tap the button — or the space bar on a laptop — as fast as you can for 10 seconds.</p>
+              <div className="tap-clock">
+                {Math.max(1, Math.ceil((TAP_INTRO_MS - (now - net.tapIntroAt)) / 1000))}
+              </div>
+            </>
+          )}
+          {net.phase === "tap-play" && (
+            <>
+              <p className="kicker">{Math.max(0, Math.ceil((net.tapStartedAt + TAP_MS - now) / 1000))}s left</p>
+              <button
+                type="button"
+                className="tap-hit"
+                data-testid="tap-button"
+                onPointerDown={(event) => {
+                  event.preventDefault();
+                  bumpTap();
+                }}
+              >
+                <span className="big">{taps}</span>
+                <span>Tap!</span>
+              </button>
+            </>
+          )}
+          {net.phase === "tap-result" && (
+            <>
+              <p className="kicker">Tap battle</p>
+              <h1>
+                {net.players.find((player) => player.id === id)?.roundDelta
+                  ? `+${(net.players.find((player) => player.id === id)?.roundDelta ?? 0).toLocaleString("en-US")}`
+                  : "Nice try"}
+              </h1>
+              <p>
+                You tapped {net.players.find((player) => player.id === id)?.tapCount ?? taps} times.
+                {net.tapAwards[0] ? ` ${net.tapAwards[0].name} won with ${net.tapAwards[0].count}.` : ""}
+              </p>
+            </>
+          )}
         </section>
       )}
 

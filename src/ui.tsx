@@ -196,3 +196,105 @@ export function letterStyle(index: number): { background: string; color: string 
 export function letterColor(index: number): string {
   return letterStyle(index).background;
 }
+
+export type FloatingEmoji = { id: number; emoji: string; name: string; left: number };
+
+export function EmojiLayer({ items }: { items: FloatingEmoji[] }) {
+  return (
+    <div className="emoji-layer" data-testid="emoji-layer" aria-hidden="true">
+      {items.map((item) => (
+        <div key={item.id} className="emoji-float" style={{ left: `${item.left}%` }}>
+          <div className="glyph">{item.emoji}</div>
+          <div className="who">{item.name}</div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+export const LOBBY_EMOJIS = ["👋", "🎉", "😂", "❤️", "🔥", "👏", "🚀", "☕"] as const;
+
+export function EmojiPad({
+  name,
+  onSend,
+}: {
+  name: string;
+  onSend: (emoji: string) => void;
+}) {
+  return (
+    <div className="emoji-pad" data-testid="emoji-pad">
+      <p className="muted">Send a wave to the host screen.</p>
+      <div className="emoji-bar">
+        {LOBBY_EMOJIS.map((emoji) => (
+          <button key={emoji} type="button" className="emoji-btn" onClick={() => onSend(emoji)} aria-label={`Send ${emoji}`}>
+            {emoji}
+          </button>
+        ))}
+      </div>
+      <button type="button" className="btn dark hi-btn" onClick={() => onSend("👋")}>
+        Hi from {name}
+      </button>
+    </div>
+  );
+}
+
+export function TapRace({
+  rows,
+}: {
+  rows: { id: string; name: string; count: number }[];
+}) {
+  const max = Math.max(10, ...rows.map((row) => row.count));
+  const ranked = rows.slice().sort((a, b) => b.count - a.count || a.name.localeCompare(b.name));
+  return (
+    <div className="tap-bars" data-testid="tap-race">
+      {ranked.map((row) => (
+        <div className="tap-row" key={row.id}>
+          <span className="tap-name">{row.name}</span>
+          <div className="tap-track">
+            <div className="tap-fill" style={{ width: `${Math.max(2, (row.count / max) * 100)}%` }} />
+          </div>
+          <span className="tap-n">{row.count}</span>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+export function TapWinner({
+  awards,
+  rows,
+}: {
+  awards: { id: string; name: string; place: number; points: number; count: number }[];
+  rows: { id: string; name: string; count: number }[];
+}) {
+  const gold = awards.find((a) => a.place === 1);
+  return (
+    <div className="tap-win" data-testid="tap-winner">
+      {gold ? (
+        <>
+          <p className="kicker">Winner</p>
+          <h2>{gold.name}</h2>
+          <p className="lede">
+            {gold.count} taps · +{gold.points.toLocaleString("en-US")} points
+          </p>
+        </>
+      ) : (
+        <>
+          <p className="kicker">Tap battle</p>
+          <h2>No taps this time</h2>
+        </>
+      )}
+      <ol className="tap-prizes">
+        {awards.map((award) => (
+          <li key={award.id}>
+            <span className="place">{award.place === 1 ? "1st" : award.place === 2 ? "2nd" : "3rd"}</span>
+            <strong>{award.name}</strong>
+            <span>{award.count} taps</span>
+            <span className="pts">+{award.points.toLocaleString("en-US")}</span>
+          </li>
+        ))}
+      </ol>
+      <TapRace rows={rows} />
+    </div>
+  );
+}

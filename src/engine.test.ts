@@ -3,11 +3,15 @@ import {
   answer,
   createGame,
   join,
+  finishTap,
   next,
   pointsFor,
   reflect,
+  reportTaps,
   reveal,
   start,
+  startTapPlay,
+  tapBattleAwards,
   toPublic,
 } from "./engine";
 import { cloudTokens } from "./cloud";
@@ -48,16 +52,33 @@ assert.equal(pub.players.find((p) => p.id === "a")?.reflected, true);
 assert.equal(pub.reflections.some((text) => text.includes("Mara")), false);
 
 next(g, 30_000);
+assert.equal(g.phase, "tap-intro");
+assert.equal(g.round, 0);
+assert.equal(g.history.length, 1);
+startTapPlay(g, 31_000);
+assert.equal(g.phase, "tap-play");
+reportTaps(g, "a", 12, 31_200);
+reportTaps(g, "a", 8, 31_400); // lower count ignored
+reportTaps(g, "a", 40, 31_600);
+reportTaps(g, "b", 22, 31_600);
+reportTaps(g, "z", 99, 31_600); // unknown player ignored
+finishTap(g, 41_000);
+assert.equal(g.phase, "tap-result");
+assert.equal(g.players[0].score, 2000); // 1500 + 500
+assert.equal(g.players[1].score, 300);
+assert.equal(g.players[0].roundDelta, 500);
+assert.equal(g.players[1].roundDelta, 300);
+next(g, 42_000);
 assert.equal(g.phase, "question");
 assert.equal(g.round, 1);
-assert.equal(g.history.length, 1);
-assert.equal(g.players[0].score, 1500);
+assert.equal(g.players[0].score, 2000);
 assert.equal(g.players[0].answered, false);
+assert.equal(g.players[0].tapCount, 0);
 
-answer(g, "b", 1, 2, 30_000);
-reveal(g, 2, 31_000);
-assert.equal(g.players[1].score, 1500);
-next(g, 32_000);
+answer(g, "b", 1, 2, 42_000);
+reveal(g, 2, 43_000);
+assert.equal(g.players[1].score, 1800); // 300 tap prize + 1500 quiz
+next(g, 44_000);
 assert.equal(g.phase, "done");
 assert.equal(g.history.length, 2);
 
@@ -74,5 +95,44 @@ assert.equal(mid.answeredCount, 1);
 const tokens = cloudTokens(["customers first", "closer to customers"]);
 assert.equal(tokens[0].text, "customers");
 assert.equal(tokens[0].n, 2);
+
+
+const awards = tapBattleAwards([
+  { id: "a", count: 30 },
+  { id: "b", count: 30 },
+  { id: "c", count: 10 },
+  { id: "d", count: 0 },
+]);
+assert.deepEqual(
+  awards.map((row) => [row.id, row.place, row.points]),
+  [
+    ["a", 1, 500],
+    ["b", 1, 500],
+    ["c", 3, 200],
+  ],
+);
+
+const solo = tapBattleAwards([
+  { id: "x", count: 5 },
+  { id: "y", count: 1 },
+]);
+assert.deepEqual(
+  solo.map((row) => [row.id, row.place, row.points]),
+  [
+    ["x", 1, 500],
+    ["y", 2, 300],
+  ],
+);
+
+assert.deepEqual(tapBattleAwards([{ id: "z", count: 0 }]), []);
+
+// A one-stop quiz skips the tap battle and goes straight to done.
+const short = createGame(1, true);
+join(short, "a", "Ada", 1);
+start(short, 2);
+answer(short, "a", 0, 0, 3);
+reveal(short, 0, 4);
+next(short, 5);
+assert.equal(short.phase, "done");
 
 console.log("engine ok");

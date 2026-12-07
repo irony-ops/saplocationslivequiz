@@ -581,6 +581,151 @@ textarea { min-height: 5.5rem; resize: vertical; }
 }
 .actions { display: flex; gap: 0.5rem; flex-wrap: wrap; }
 
+
+.lobby { position: relative; overflow: hidden; }
+.emoji-layer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+  z-index: 4;
+}
+.emoji-float {
+  position: absolute;
+  bottom: 6%;
+  transform: translateX(-50%);
+  text-align: center;
+  color: #fff;
+  animation: emoji-rise 2.8s ease-out forwards;
+}
+.emoji-float .glyph {
+  font-size: 2.7rem;
+  line-height: 1;
+  filter: drop-shadow(0 6px 12px rgba(0, 20, 74, 0.35));
+}
+.emoji-float .who {
+  margin-top: 0.15rem;
+  font-size: 0.78rem;
+  font-weight: 700;
+  text-shadow: 0 1px 6px rgba(0, 20, 74, 0.55);
+}
+@keyframes emoji-rise {
+  0% { opacity: 0; transform: translate(-50%, 48px) scale(0.7); }
+  14% { opacity: 1; transform: translate(-50%, 0) scale(1); }
+  100% { opacity: 0; transform: translate(-50%, -68vh) scale(1.08); }
+}
+.emoji-pad { margin-top: 0.9rem; }
+.emoji-bar { display: flex; flex-wrap: wrap; gap: 0.45rem; }
+.emoji-btn {
+  width: 52px;
+  height: 52px;
+  border: 0;
+  border-radius: 14px;
+  background: var(--card-blue);
+  font-size: 1.6rem;
+  box-shadow: 0 6px 16px rgba(0, 20, 74, 0.08);
+}
+.emoji-btn:hover { background: var(--card-blue-2); }
+.emoji-btn:active { transform: scale(0.94); }
+.hi-btn { margin-top: 0.75rem; width: 100%; }
+
+.tap-arena {
+  min-height: 0;
+  padding: 1.6rem 6vw 2rem;
+  color: #fff;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 1rem;
+}
+.tap-arena h1 {
+  font-weight: 700;
+  font-size: clamp(2.8rem, 6vw, 5.2rem);
+  line-height: 0.95;
+  margin: 0;
+  letter-spacing: -0.03em;
+}
+.tap-clock {
+  font-weight: 700;
+  font-size: clamp(6rem, 14vw, 10rem);
+  line-height: 0.9;
+  letter-spacing: -0.04em;
+}
+.tap-bars { display: grid; gap: 0.65rem; max-width: 52rem; }
+.tap-row {
+  display: grid;
+  grid-template-columns: 9rem minmax(0, 1fr) 3.4rem;
+  gap: 0.7rem;
+  align-items: center;
+}
+.tap-name { font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tap-track { height: 22px; background: rgba(255, 255, 255, 0.16); border-radius: 99px; overflow: hidden; }
+.tap-fill {
+  height: 100%;
+  background: linear-gradient(90deg, #0040b0, #1b90ff);
+  border-radius: 99px;
+  transition: width 0.25s ease;
+}
+.tap-n { font-variant-numeric: tabular-nums; font-weight: 700; text-align: right; }
+.tap-win h2 {
+  font-weight: 700;
+  font-size: clamp(3rem, 6vw, 5rem);
+  margin: 0.1rem 0 0.2rem;
+  letter-spacing: -0.03em;
+}
+.tap-prizes {
+  list-style: none;
+  margin: 0.6rem 0 1.2rem;
+  padding: 0;
+  display: grid;
+  gap: 0.45rem;
+  max-width: 36rem;
+}
+.tap-prizes li {
+  display: grid;
+  grid-template-columns: 3.2rem 1fr auto auto;
+  gap: 0.8rem;
+  align-items: baseline;
+  background: rgba(255, 255, 255, 0.1);
+  border-radius: 14px;
+  padding: 0.65rem 0.9rem;
+}
+.tap-prizes .place { font-weight: 700; color: #9ad0ff; }
+.tap-prizes .pts { font-weight: 700; color: #ffe3ad; }
+
+.tap-hit {
+  appearance: none;
+  border: 0;
+  width: min(88vw, 22rem);
+  height: min(88vw, 22rem);
+  max-height: 52vh;
+  margin: 0.6rem auto 0;
+  border-radius: 50%;
+  background: linear-gradient(160deg, #1b90ff, #0040b0);
+  color: #fff;
+  font-weight: 700;
+  font-size: clamp(1.4rem, 5vw, 2rem);
+  box-shadow: 0 18px 40px rgba(0, 20, 74, 0.28);
+  display: grid;
+  place-content: center;
+  gap: 0.2rem;
+  touch-action: manipulation;
+  user-select: none;
+}
+.tap-hit:active { transform: scale(0.97); filter: brightness(1.08); }
+.tap-hit .big {
+  font-size: clamp(2.6rem, 10vw, 4.2rem);
+  line-height: 0.9;
+  font-variant-numeric: tabular-nums;
+}
+.tap-wait { text-align: center; padding: 1rem 0; }
+.tap-wait .tap-clock { color: var(--blue); }
+
+@media (prefers-reduced-motion: reduce) {
+  .emoji-float { animation: none; opacity: 1; transform: translate(-50%, -20vh); }
+  .tap-fill { transition: none; }
+}
+
 @media (max-width: 980px) {
   .lobby, .stage, .reveal-layout, .done-layout { grid-template-columns: 1fr; }
   .ticket { grid-template-columns: 120px 1fr; }

@@ -3,18 +3,25 @@ import { useEffect, useRef, useState } from "react";
 import { assetUrl, isLocalHost, joinLink } from "./base";
 import type { Quiz } from "./content";
 import {
+  TAP_INTRO_MS,
+  TAP_MS,
   applyUp,
   createGame,
+  finishTap,
+  isEmoji,
+  join,
   next,
+  reportTaps,
   reveal,
   roomCode,
   setReflectionMode,
   start,
+  startTapPlay,
   toPublic,
   type GameState,
 } from "./engine";
 import { hostLink, type HostLink, type LinkStatus } from "./link";
-import { Bars, Leaderboard, Photos, WordCloud } from "./ui";
+import { Bars, EmojiLayer, Leaderboard, Photos, TapRace, TapWinner, WordCloud, type FloatingEmoji } from "./ui";
 
 function snapshot(game: GameState): GameState {
   return {
@@ -33,9 +40,13 @@ export function HostApp({ quiz }: { quiz: Quiz }) {
   const [copied, setCopied] = useState("");
   const [showList, setShowList] = useState(false);
   const [resume, setResume] = useState<{ code: string; game: GameState } | null>(null);
+  const [floats, setFloats] = useState<FloatingEmoji[]>([]);
+  const [now, setNow] = useState(() => Date.now());
   const roomRef = useRef<string | null>(null);
   const gameRef = useRef<GameState | null>(null);
   const linkRef = useRef<HostLink | null>(null);
+  const floatId = useRef(0);
+  const tapDirty = useRef(false);
 
   useEffect(() => {
     const code = sessionStorage.getItem("saploc-host-active");
@@ -77,16 +88,74 @@ export function HostApp({ quiz }: { quiz: Quiz }) {
     return () => clearInterval(timer);
   }, []);
 
+  function spawnEmoji(emoji: string, name: string) {
+    const id = ++floatId.current;
+    const left = 12 + Math.random() * 76;
+    setFloats((list) => [...list.slice(-24), { id, emoji, name, left }]);
+    window.setTimeout(() => {
+      setFloats((list) => list.filter((item) => item.id !== id));
+    }, 2900);
+  }
+
+  useEffect(() => {
+    if (!game || (game.phase !== "tap-intro" && game.phase !== "tap-play")) return;
+    const timer = setInterval(() => setNow(Date.now()), 100);
+    return () => clearInterval(timer);
+  }, [game?.phase]);
+
+  useEffect(() => {
+    const current = gameRef.current;
+    if (!current) return;
+    if (current.phase === "tap-intro") {
+      const wait = Math.max(0, TAP_INTRO_MS - (Date.now() - current.tapIntroAt));
+      const timer = setTimeout(() => {
+        const nextGame = gameRef.current;
+        if (!nextGame || nextGame.phase !== "tap-intro") return;
+        startTapPlay(nextGame, Date.now());
+        commit(nextGame);
+      }, wait);
+      return () => clearTimeout(timer);
+    }
+    if (current.phase === "tap-play") {
+      const wait = Math.max(0, current.tapStartedAt + TAP_MS - Date.now());
+      const finish = setTimeout(() => {
+        const nextGame = gameRef.current;
+        if (!nextGame || nextGame.phase !== "tap-play") return;
+        finishTap(nextGame, Date.now());
+        commit(nextGame);
+      }, wait);
+      const pub = setInterval(() => {
+        const nextGame = gameRef.current;
+        const code = roomRef.current;
+        if (!nextGame || !code || nextGame.phase !== "tap-play") return;
+        if (!tapDirty.current) return;
+        tapDirty.current = false;
+        nextGame.rev += 1;
+        linkRef.current?.publishState(toPublic(nextGame, code, Date.now()));
+        setGame(snapshot(nextGame));
+      }, 300);
+      return () => {
+        clearTimeout(finish);
+        clearInterval(pub);
+      };
+    }
+  }, [game?.phase, game?.tapIntroAt, game?.tapStartedAt]);
+
   useEffect(() => {
     function onKey(event: KeyboardEvent) {
       const target = event.target;
       if (target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement) return;
       if (event.key === "r" || event.key === "R") doReveal();
-      if (event.key === "n" || event.key === "N" || event.key === " ") {
-        if (gameRef.current?.phase === "reveal") {
+      if (event.key === "n" || event.key === "N") {
+        const phase = gameRef.current?.phase;
+        if (phase === "reveal" || phase === "tap-result") {
           event.preventDefault();
           doNext();
         }
+      }
+      if (event.key === " " && gameRef.current?.phase === "reveal") {
+        event.preventDefault();
+        doNext();
       }
     }
     window.addEventListener("keydown", onKey);
@@ -116,6 +185,19 @@ export function HostApp({ quiz }: { quiz: Quiz }) {
       (message) => {
         const current = gameRef.current;
         if (!current) return;
+        if (message.t === "emoji") {
+          if (current.phase !== "lobby" || !isEmoji(message.emoji)) return;
+          const who = current.players.find((player) => player.id === message.id)?.name ?? "Guest";
+          spawnEmoji(message.emoji, who);
+          return;
+        }
+        if (message.t === "taps") {
+          reportTaps(current, message.id, message.count, Date.now());
+          gameRef.current = current;
+          setGame(snapshot(current));
+          tapDirty.current = true;
+          return;
+        }
         applyUp(current, message, Date.now());
         commit(current, code);
       },
@@ -153,7 +235,7 @@ export function HostApp({ quiz }: { quiz: Quiz }) {
 
   function doNext() {
     const current = gameRef.current;
-    if (!current || current.phase !== "reveal") return;
+    if (!current || (current.phase !== "reveal" && current.phase !== "tap-result")) return;
     next(current, Date.now());
     setShowList(false);
     commit(current);
@@ -165,6 +247,72 @@ export function HostApp({ quiz }: { quiz: Quiz }) {
     setReflectionMode(current, !current.reflectionMode);
     commit(current);
   }
+
+  useEffect(() => {
+    const kind = new URLSearchParams(location.search).get("demo");
+    if (kind !== "emoji" && kind !== "tap" && kind !== "tap-win") return;
+    const people: [string, string][] = [
+      ["d1", "Mara"],
+      ["d2", "Jonas"],
+      ["d3", "Luisa"],
+      ["d4", "Omar"],
+    ];
+    const t0 = Date.now();
+    const demoGame = createGame(quiz.rounds.length, true);
+    for (const [id, name] of people) join(demoGame, id, name, t0);
+    if (kind === "tap" || kind === "tap-win") {
+      start(demoGame, t0);
+      const correct = quiz.rounds[0]?.correct ?? 0;
+      for (const [id] of people) {
+        const player = demoGame.players.find((item) => item.id === id);
+        if (!player) continue;
+        player.answered = true;
+        player.choice = correct;
+        player.answeredAt = t0;
+      }
+      reveal(demoGame, correct, t0 + 1);
+      next(demoGame, t0 + 2);
+      startTapPlay(demoGame, t0 + 3);
+      reportTaps(demoGame, "d1", 12, t0 + 3);
+      reportTaps(demoGame, "d2", 9, t0 + 3);
+      reportTaps(demoGame, "d3", 18, t0 + 3);
+      reportTaps(demoGame, "d4", 7, t0 + 3);
+      if (kind === "tap-win") {
+        reportTaps(demoGame, "d1", 42, t0 + 4);
+        reportTaps(demoGame, "d2", 37, t0 + 4);
+        reportTaps(demoGame, "d3", 51, t0 + 4);
+        reportTaps(demoGame, "d4", 28, t0 + 4);
+        finishTap(demoGame, t0 + 5);
+      }
+    }
+    open({ code: "demo1", game: demoGame });
+    const emojis = ["👋", "🎉", "😂", "❤️", "🔥", "👏", "🚀", "☕"];
+    const emojiTimer =
+      kind === "emoji"
+        ? window.setInterval(() => {
+            const person = people[Math.floor(Math.random() * people.length)];
+            spawnEmoji(emojis[Math.floor(Math.random() * emojis.length)], person[1]);
+          }, 650)
+        : 0;
+    const tapTimer =
+      kind === "tap"
+        ? window.setInterval(() => {
+            const current = gameRef.current;
+            if (!current || current.phase !== "tap-play") return;
+            for (const [id] of people) {
+              const count = (current.players.find((item) => item.id === id)?.tapCount ?? 0) + 2 + Math.floor(Math.random() * 5);
+              reportTaps(current, id, count, Date.now());
+            }
+            setGame(snapshot(current));
+          }, 280)
+        : 0;
+    return () => {
+      if (emojiTimer) window.clearInterval(emojiTimer);
+      if (tapTimer) window.clearInterval(tapTimer);
+    };
+    // Boot once for screenshot/demo flags.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   async function copy(text: string, label: string) {
     try {
@@ -187,9 +335,11 @@ export function HostApp({ quiz }: { quiz: Quiz }) {
           <span>
             {game?.phase === "question" || game?.phase === "reveal"
               ? `Stop ${game.round + 1} of ${quiz.rounds.length}`
-              : game?.phase === "done"
-                ? quiz.journeyTitle
-                : "Host screen · share this tab"}
+              : game?.phase === "tap-intro" || game?.phase === "tap-play" || game?.phase === "tap-result"
+                ? "Tap battle"
+                : game?.phase === "done"
+                  ? quiz.journeyTitle
+                  : "Host screen · share this tab"}
           </span>
         </div>
         <div className="pills">
@@ -246,6 +396,7 @@ export function HostApp({ quiz }: { quiz: Quiz }) {
         </section>
       ) : game.phase === "lobby" ? (
         <section className="lobby">
+          <EmojiLayer items={floats} />
           <div className="ticket">
             {qr ? <img src={qr} alt="QR code that opens the join page" /> : <div />}
             <div>
@@ -311,6 +462,32 @@ export function HostApp({ quiz }: { quiz: Quiz }) {
               <Leaderboard players={toPublic(game, room, Date.now()).players} showDelta={false} />
             </div>
           </div>
+        </section>
+      ) : game.phase === "tap-intro" || game.phase === "tap-play" || game.phase === "tap-result" ? (
+        <section className="tap-arena">
+          {game.phase === "tap-intro" && (
+            <div className="tap-wait" data-testid="tap-intro">
+              <p className="kicker">Between stop 1 and stop 2</p>
+              <h1>Tap battle</h1>
+              <p className="lede">Everyone taps as fast as they can for 10 seconds. First place 500, second 300, third 200.</p>
+              <div className="tap-clock">
+                {Math.max(1, Math.ceil((TAP_INTRO_MS - (now - game.tapIntroAt)) / 1000))}
+              </div>
+            </div>
+          )}
+          {game.phase === "tap-play" && (
+            <>
+              <p className="kicker">Tap! {Math.max(0, Math.ceil((game.tapStartedAt + TAP_MS - now) / 1000))}s left</p>
+              <h1>Go!</h1>
+              <TapRace rows={game.players.map((player) => ({ id: player.id, name: player.name, count: player.tapCount ?? 0 }))} />
+            </>
+          )}
+          {game.phase === "tap-result" && (
+            <TapWinner
+              awards={toPublic(game, room, now).tapAwards}
+              rows={game.players.map((player) => ({ id: player.id, name: player.name, count: player.tapCount ?? 0 }))}
+            />
+          )}
         </section>
       ) : game.phase === "done" ? (
         <section className="stage done-layout">
@@ -437,13 +614,21 @@ export function HostApp({ quiz }: { quiz: Quiz }) {
           <span className="muted">
             {game.phase === "question"
               ? "Let the votes land, then reveal. R reveals, N goes on."
-              : game.reflectionMode
-                ? "Reflections are anonymous. N or the button moves on."
-                : "N or the button moves on."}
+              : game.phase === "tap-intro" || game.phase === "tap-play"
+                ? "Phones and laptops tap as fast as they can. Scores land at the end."
+                : game.phase === "tap-result"
+                  ? "Bonus points are on the board. N or the button moves on to stop 2."
+                  : game.reflectionMode
+                    ? "Reflections are anonymous. N or the button moves on."
+                    : "N or the button moves on."}
           </span>
           {game.phase === "question" ? (
             <button className="btn" data-testid="reveal" onClick={doReveal}>
               Reveal the city
+            </button>
+          ) : game.phase === "tap-intro" || game.phase === "tap-play" ? (
+            <button className="btn" disabled>
+              Tapping…
             </button>
           ) : (
             <button className="btn" data-testid="next" onClick={doNext}>
