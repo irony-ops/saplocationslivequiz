@@ -1,0 +1,78 @@
+import assert from "node:assert/strict";
+import {
+  answer,
+  createGame,
+  join,
+  next,
+  pointsFor,
+  reflect,
+  reveal,
+  start,
+  toPublic,
+} from "./engine";
+import { cloudTokens } from "./cloud";
+
+assert.equal(pointsFor(true, 0), 1500);
+assert.equal(pointsFor(true, 10_000), 1250);
+assert.equal(pointsFor(true, 20_000), 1000);
+assert.equal(pointsFor(true, 40_000), 1000);
+assert.equal(pointsFor(false, 0), 0);
+
+const g = createGame(2, true);
+join(g, "a", "Mara", 1_000);
+join(g, "b", "Jonas", 1_000);
+join(g, "a", "Mara K", 1_100);
+assert.equal(g.players.length, 2);
+assert.equal(g.players[0].name, "Mara K");
+
+start(g, 5_000);
+answer(g, "a", 0, 1, 5_000);
+answer(g, "a", 0, 0, 6_000);
+answer(g, "b", 0, 0, 15_000);
+assert.equal(g.players[0].choice, 1);
+
+reveal(g, 1, 20_000);
+assert.equal(g.players[0].score, 1500);
+assert.equal(g.players[1].score, 0);
+reveal(g, 1, 21_000);
+assert.equal(g.players[0].score, 1500);
+
+reflect(g, "a", 0, "customers first", 22_000);
+reflect(g, "a", 0, "customers always", 23_000);
+reflect(g, "b", 0, "closer to customers", 23_000);
+const pub = toPublic(g, "room", 23_000);
+assert.deepEqual(pub.reflections, ["customers always", "closer to customers"]);
+assert.equal(JSON.stringify(pub).includes("Mara"), true);
+assert.equal(pub.correct, 1);
+assert.equal(pub.players.find((p) => p.id === "a")?.reflected, true);
+assert.equal(pub.reflections.some((text) => text.includes("Mara")), false);
+
+next(g, 30_000);
+assert.equal(g.phase, "question");
+assert.equal(g.round, 1);
+assert.equal(g.history.length, 1);
+assert.equal(g.players[0].score, 1500);
+assert.equal(g.players[0].answered, false);
+
+answer(g, "b", 1, 2, 30_000);
+reveal(g, 2, 31_000);
+assert.equal(g.players[1].score, 1500);
+next(g, 32_000);
+assert.equal(g.phase, "done");
+assert.equal(g.history.length, 2);
+
+const during = createGame(1, true);
+join(during, "x", "Xi", 1);
+start(during, 1);
+answer(during, "x", 0, 0, 2);
+const mid = toPublic(during, "r", 3);
+assert.equal(mid.correct, null);
+assert.equal(mid.counts, null);
+assert.equal(mid.reflections.length, 0);
+assert.equal(mid.answeredCount, 1);
+
+const tokens = cloudTokens(["customers first", "closer to customers"]);
+assert.equal(tokens[0].text, "customers");
+assert.equal(tokens[0].n, 2);
+
+console.log("engine ok");
