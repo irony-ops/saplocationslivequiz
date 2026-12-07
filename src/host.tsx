@@ -393,7 +393,7 @@ export function HostApp({ quiz }: { quiz: Quiz }) {
               <p className="country">{round.country}</p>
               <Bars options={round.options} counts={toPublic(game, room, Date.now()).counts ?? [0, 0, 0, 0]} correct={round.correct} />
               {round.theme && <p className="kicker">{round.theme}</p>}
-              <p className="fact">{round.fact}</p>
+              {round.fact ? <p className="fact">{round.fact}</p> : null}
               {round.credit && (
                 <p className="credit">
                   {round.credit}

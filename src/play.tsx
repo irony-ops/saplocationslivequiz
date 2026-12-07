@@ -301,7 +301,7 @@ export function PlayApp({ quiz }: { quiz: Quiz }) {
                   ? `${round.city} is right.`
                   : `It was ${round.city}, ${round.country}.`}
               </p>
-              <p>{round.fact}</p>
+              {round.fact ? <p>{round.fact}</p> : null}
               {round.credit && <p className="credit">{round.credit}</p>}
               {net.reflectionMode && (
                 <>

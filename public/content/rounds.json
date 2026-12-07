@@ -14,13 +14,11 @@
         "St. Ingbert"
       ],
       "correct": 3,
-      "fact": "The campus sits in a park opposite the train station, with a listed historic villa (Neue Bahnhofstraße 21).",
-      "credit": "mäfä / Wikimedia Commons, CC BY-SA 3.0 · mäfä / Wikimedia Commons, CC BY 2.5 · AnRo0002 / Wikimedia Commons, CC0 · AnRo0002 / Wikimedia Commons, CC0",
+      "credit": "Photo: Leon Reiter · AnRo0002 / Wikimedia Commons, CC0",
       "creditUrl": "",
       "prompt": "What's one thing our team did really well this year?",
       "photos": [
-        "photos/round-01-1.jpg",
-        "photos/round-01-2.jpg",
+        "photos/round-01-leon.jpg",
         "photos/round-01-villa-front.jpg",
         "photos/round-01-villa-corner.jpg"
       ]
@@ -37,13 +35,14 @@
       ],
       "correct": 2,
       "fact": "SAP's global headquarters has been in Walldorf since 1977, on Dietmar-Hopp-Allee 16.",
-      "credit": "Vladislav Bezrukov / Wikimedia Commons, CC BY 2.0 · amadeusm / Wikimedia Commons, public domain · TeWeBs / Wikimedia Commons, CC BY-SA 3.0",
+      "credit": "Vladislav Bezrukov / Wikimedia Commons, CC BY 2.0 · amadeusm / Wikimedia Commons, public domain · TeWeBs / Wikimedia Commons, CC BY-SA 3.0 · MichaelBr90 / Wikimedia Commons, CC BY-SA 3.0",
       "creditUrl": "",
       "prompt": "What's one thing you're grateful for in this team this year?",
       "photos": [
         "photos/round-02-3.jpg",
         "photos/round-02-4.jpg",
-        "photos/round-02-campus-field.jpg"
+        "photos/round-02-campus-field.jpg",
+        "photos/round-02-wdf01.jpg"
       ]
     },
     {
@@ -80,13 +79,13 @@
       ],
       "correct": 3,
       "fact": "SAP Czech Republic is in the Metronom building at Bucharova 2817/11, Prague 5.",
-      "credit": "JiriMatejicek / Wikimedia Commons, CC BY-SA 4.0",
+      "credit": "VitVit / Wikimedia Commons, CC BY-SA 4.0 · VitVit / Wikimedia Commons, CC BY-SA 4.0 · VitVit / Wikimedia Commons, CC BY-SA 4.0 · JiriMatejicek / Wikimedia Commons, CC BY-SA 4.0",
       "creditUrl": "",
       "prompt": "What was our toughest moment this year — and what did we take from it?",
       "photos": [
-        "photos/round-07-12.jpg",
-        "photos/round-07-13.jpg",
-        "photos/round-07-facade.jpg",
+        "photos/round-07-metronom-front.jpg",
+        "photos/round-07-metronom-plaza.jpg",
+        "photos/round-07-metronom-glass.jpg",
         "photos/round-07-aspira.jpg"
       ]
     },
@@ -124,14 +123,14 @@
       ],
       "correct": 2,
       "fact": "SAP sits on the 13th floor of Torre Diagonal Mar B1, Carrer de Josep Pla 2, a short walk from the sea.",
-      "credit": "Zarateman / Wikimedia Commons, CC0 · Zarateman / Wikimedia Commons, CC0 · Zarateman / Wikimedia Commons, CC0 · Ardfern / Wikimedia Commons, CC BY-SA 3.0",
+      "credit": "Photo: Leon Reiter · Zarateman / Wikimedia Commons, CC0",
       "creditUrl": "",
       "prompt": "What should we take into 2027, and what should we leave behind?",
       "photos": [
+        "photos/round-10-leon.jpg",
         "photos/round-10-18.jpg",
         "photos/round-10-19.jpg",
-        "photos/round-10-parc-lake.jpg",
-        "photos/round-10-parc-sculpture.jpg"
+        "photos/round-10-parc-lake.jpg"
       ]
     }
   ]

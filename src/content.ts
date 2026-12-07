@@ -6,7 +6,7 @@ export type Round = {
   theme?: string;
   options: string[];
   correct: number;
-  fact: string;
+  fact?: string;
   credit: string;
   creditUrl?: string;
   prompt: string;
