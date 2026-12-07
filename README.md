@@ -54,9 +54,9 @@ Room traffic is not end-to-end encrypted. The code is unlisted, not secret, and 
 
 A correct city is **1,000** points. Up to **500** more if the vote reaches the host within 20 seconds of the question opening; the bonus falls to zero at 20 seconds. A late correct answer is still worth 1,000. Wrong answers score nothing. The first vote from a phone is the one that counts.
 
-## The ten stops
+## The stops
 
-The rounds are the original quiz, in this order: St. Ingbert, Walldorf, Palo Alto, Bengaluru, São Leopoldo, Shanghai, Prague, Bucharest, Budapest, Barcelona. Each stop keeps that file’s photos, city options, fact, photo credit, and reflection prompt. A–D is one shared order for the host and every phone, so the right answer is not always the first button. Reflections are on by default. The end screen keeps a word cloud for every stop. “Show the list” on a reveal shows the anonymous answers in full.
+The rounds, in this order, are: St. Ingbert, Walldorf, Palo Alto, Prague, Bucharest, Barcelona. Each stop keeps that file’s photos, city options, fact, photo credit, and reflection prompt. A–D is one shared order for the host and every phone, so the right answer is not always the first button. Reflections are on by default. The end screen keeps a word cloud for every stop. “Show the list” on a reveal shows the anonymous answers in full.
 
 To import the HTML again after an edit:
 

@@ -14,8 +14,7 @@
     "e2e": "tsx scripts/e2e.ts"
   },
   "dependencies": {
-    "@fontsource/fraunces": "^5.2.5",
-    "@fontsource/outfit": "^5.2.5",
+    "@sap-theming/theming-base-content": "^11.36.5",
     "peerjs": "^1.5.4",
     "qrcode": "^1.5.4",
     "react": "^19.1.0",

@@ -1,8 +1,3 @@
-import "@fontsource/outfit/400.css";
-import "@fontsource/outfit/500.css";
-import "@fontsource/outfit/700.css";
-import "@fontsource/fraunces/600.css";
-import "@fontsource/fraunces/700.css";
 import "./styles.css";
 import { useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";

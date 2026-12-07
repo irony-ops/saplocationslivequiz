@@ -3,7 +3,7 @@ import { assetUrl } from "./base";
 import type { Quiz, Round } from "./content";
 import { BONUS_MS, type PublicState } from "./engine";
 import { playerLink, type LinkStatus, type PlayerLink } from "./link";
-import { letterColor } from "./ui";
+import { letterStyle } from "./ui";
 
 function playerKey(): string {
   const key = "saploc-player-id";
@@ -251,7 +251,8 @@ export function PlayApp({ quiz }: { quiz: Quiz }) {
       {room && ready && net && (net.phase === "question" || net.phase === "reveal") && round && (
         <>
           <div className="phone-photo">
-            <img src={assetUrl(round.photos[0])} alt={net.phase === "reveal" ? round.city : "Office photo"} />
+            <img className="photo-backdrop" src={assetUrl(round.photos[0])} alt="" aria-hidden="true" />
+            <img className="photo-main" src={assetUrl(round.photos[0])} alt={net.phase === "reveal" ? round.city : "Office photo"} />
           </div>
           <div>
             <div className="kicker">
@@ -264,7 +265,7 @@ export function PlayApp({ quiz }: { quiz: Quiz }) {
               <div className="bonus" aria-hidden="true">
                 <span style={{ width: `${bonusLeft * 100}%` }} />
               </div>
-              <p className="muted" style={{ color: "#4d5b53", margin: 0 }}>
+              <p className="muted" style={{ color: "var(--muted)", margin: 0 }}>
                 {bonusLeft > 0
                   ? "Speed bonus is still open."
                   : "Bonus closed. A correct answer is still worth 1,000."}
@@ -280,7 +281,7 @@ export function PlayApp({ quiz }: { quiz: Quiz }) {
                       onClick={() => pick(index)}
                       data-testid={`option-${index}`}
                     >
-                      <span className="letter" style={{ background: letterColor(index) }}>
+                      <span className="letter" style={letterStyle(index)}>
                         {String.fromCharCode(65 + index)}
                       </span>
                       <span>{option}</span>

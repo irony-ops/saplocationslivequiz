@@ -56,7 +56,7 @@ export function HostApp({ quiz }: { quiz: Quiz }) {
     void QRCode.toDataURL(joinLink(room), {
       margin: 1,
       width: 360,
-      color: { dark: "#14211c", light: "#f4efe4" },
+      color: { dark: "#1D2D3E", light: "#FFFFFF" },
     }).then((url) => {
       if (!cancel) setQr(url);
     });
@@ -215,7 +215,7 @@ export function HostApp({ quiz }: { quiz: Quiz }) {
             <p className="kicker">Team retro</p>
             <h1>Where in the SAP world?</h1>
             <p className="lede">
-              Ten stops, four cities each. Phones join with a nickname, vote A–D, and pick up points for a right answer
+              {quiz.rounds.length} stops, four cities each. Phones join with a nickname, vote A–D, and pick up points for a right answer
               plus a small speed bonus. Turn reflections on and the room writes the year in its own words.
             </p>
             {resume && (
@@ -410,7 +410,7 @@ export function HostApp({ quiz }: { quiz: Quiz }) {
                 <>
                   <p className="prompt">{round.prompt}</p>
                   <WordCloud answers={toPublic(game, room, Date.now()).reflections} />
-                  <button className="btn ghost" style={{ color: "var(--ink)", borderColor: "rgba(20,33,27,.2)" }} onClick={() => setShowList((v) => !v)}>
+                  <button className="btn ghost" onClick={() => setShowList((v) => !v)}>
                     {showList ? "Hide the list" : "Show the list"}
                   </button>
                   {showList && (

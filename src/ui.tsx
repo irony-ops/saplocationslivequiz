@@ -3,7 +3,7 @@ import { assetUrl } from "./base";
 import { cloudLabel, cloudTokens } from "./cloud";
 import type { PublicPlayer } from "./engine";
 
-const INK = ["#14211b", "#1f8a70", "#9a3b24", "#8a5a12", "#1d4e89"];
+const INK = ["#0070F2", "#1D2D3E", "#256F3A", "#E76500", "#7858FF"];
 
 export function Photos({ photos, alt, children }: { photos: string[]; alt: string; children?: ReactNode }) {
   const [index, setIndex] = useState(0);
@@ -17,7 +17,8 @@ export function Photos({ photos, alt, children }: { photos: string[]; alt: strin
   const src = assetUrl(photos[Math.min(index, photos.length - 1)] ?? photos[0]);
   return (
     <div className="photo-wrap">
-      <img src={src} alt={alt} />
+      <img className="photo-backdrop" src={src} alt="" aria-hidden="true" />
+      <img className="photo-main" src={src} alt={alt} />
       {photos.length > 1 && (
         <div className="dots dots-abs">
           {photos.map((_, i) => (
@@ -134,8 +135,17 @@ export function Bars({
   );
 }
 
-const LETTERS = ["#0f6e56", "#c4491d", "#1d4e89", "#a15c07"];
+const LETTERS = [
+  { background: "#0070F2", color: "#FFFFFF" },
+  { background: "#F0AB00", color: "#12171C" },
+  { background: "#188918", color: "#FFFFFF" },
+  { background: "#7858FF", color: "#FFFFFF" },
+];
+
+export function letterStyle(index: number): { background: string; color: string } {
+  return LETTERS[index] ?? LETTERS[0];
+}
 
 export function letterColor(index: number): string {
-  return LETTERS[index] ?? LETTERS[0];
+  return letterStyle(index).background;
 }

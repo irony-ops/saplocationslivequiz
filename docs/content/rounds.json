@@ -1,7 +1,7 @@
 {
   "title": "SAP office locations",
   "journeyTitle": "Our 2026 journey",
-  "note": "Imported from sap-locations-quiz-en_92a3.html",
+  "note": "Six-stop live quiz: St. Ingbert, Walldorf, Palo Alto, Prague, Bucharest, Barcelona.",
   "rounds": [
     {
       "city": "St. Ingbert",
@@ -59,67 +59,8 @@
       "creditUrl": "",
       "prompt": "Which new tool or idea surprised you most in 2026?",
       "photos": [
-        "photos/round-03-5.jpg",
-        "photos/round-03-6.jpg"
-      ]
-    },
-    {
-      "city": "Bengaluru",
-      "country": "India",
-      "theme": "Collaboration",
-      "options": [
-        "Gurgaon",
-        "Hyderabad",
-        "Pune",
-        "Bengaluru"
-      ],
-      "correct": 3,
-      "fact": "SAP Labs India opened in Whitefield in 1998 and is SAP's second-largest development location after Walldorf.",
-      "credit": "Amol.Gaitonde / Wikimedia Commons, CC BY-SA 3.0 · Arunpayyeri / Wikimedia Commons, CC BY-SA 3.0",
-      "creditUrl": "",
-      "prompt": "Who helped you most this year? Give them a shout-out.",
-      "photos": [
-        "photos/round-04-7.jpg",
-        "photos/round-04-8.jpg"
-      ]
-    },
-    {
-      "city": "São Leopoldo",
-      "country": "Brazil",
-      "theme": "Fun moment",
-      "options": [
-        "São Leopoldo",
-        "Mexico City",
-        "São Paulo",
-        "Buenos Aires"
-      ],
-      "correct": 0,
-      "fact": "SAP Labs Latin America opened here in 2006, on the Unisinos / Tecnosinos campus.",
-      "credit": "Saturnalia0 / Wikimedia Commons, CC0 · Lustif / Wikimedia Commons, CC BY-SA 3.0",
-      "creditUrl": "",
-      "prompt": "What's a fun moment from 2026 that still makes you smile?",
-      "photos": [
-        "photos/round-05-9.jpg",
-        "photos/round-05-10.jpg"
-      ]
-    },
-    {
-      "city": "Shanghai",
-      "country": "China",
-      "theme": "Learning",
-      "options": [
-        "Shanghai",
-        "Tokyo",
-        "Shenzhen",
-        "Beijing"
-      ],
-      "correct": 0,
-      "fact": "SAP Labs China was established in 2003 and is based in Zhangjiang High-Tech Park, Pudong (Chenhui Road 1000 and 1001).",
-      "credit": "SSYoung / Wikimedia Commons, CC BY-SA 4.0",
-      "creditUrl": "",
-      "prompt": "What's one skill or lesson from 2026 that you'll take forward?",
-      "photos": [
-        "photos/round-06-11.jpg"
+        "photos/round-03-campus-courtyard.jpg",
+        "photos/round-03-campus-walkway.jpg"
       ]
     },
     {
@@ -160,26 +101,6 @@
       "photos": [
         "photos/round-08-14.jpg",
         "photos/round-08-15.jpg"
-      ]
-    },
-    {
-      "city": "Budapest",
-      "country": "Hungary",
-      "theme": "Together",
-      "options": [
-        "Budapest",
-        "Belgrade",
-        "Bratislava",
-        "Vienna"
-      ],
-      "correct": 0,
-      "fact": "SAP Hungary has been in Graphisoft Park (Záhony u. 7, Óbuda) since 2005.",
-      "credit": "Elekes Andor / Wikimedia Commons, CC BY-SA 4.0",
-      "creditUrl": "",
-      "prompt": "When did we feel most like a team this year?",
-      "photos": [
-        "photos/round-09-16.jpg",
-        "photos/round-09-17.jpg"
       ]
     },
     {
