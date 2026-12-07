@@ -56,7 +56,7 @@ export function HostApp({ quiz }: { quiz: Quiz }) {
     void QRCode.toDataURL(joinLink(room), {
       margin: 1,
       width: 360,
-      color: { dark: "#1D2D3E", light: "#FFFFFF" },
+      color: { dark: "#00144A", light: "#FFFFFF" },
     }).then((url) => {
       if (!cancel) setQr(url);
     });
@@ -365,6 +365,7 @@ export function HostApp({ quiz }: { quiz: Quiz }) {
           <Photos
             photos={round?.photos ?? []}
             alt={game.phase === "reveal" ? (round?.city ?? "Office") : `Office photo, stop ${game.round + 1}`}
+            credit={round?.credit}
           >
             {game.phase === "question" && round && (
               <div className="photo-shade">

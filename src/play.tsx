@@ -1,9 +1,8 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { assetUrl } from "./base";
 import type { Quiz, Round } from "./content";
 import { BONUS_MS, type PublicState } from "./engine";
 import { playerLink, type LinkStatus, type PlayerLink } from "./link";
-import { letterStyle } from "./ui";
+import { letterStyle, PhotoCarousel } from "./ui";
 
 function playerKey(): string {
   const key = "saploc-player-id";
@@ -250,10 +249,10 @@ export function PlayApp({ quiz }: { quiz: Quiz }) {
 
       {room && ready && net && (net.phase === "question" || net.phase === "reveal") && round && (
         <>
-          <div className="phone-photo">
-            <img className="photo-backdrop" src={assetUrl(round.photos[0])} alt="" aria-hidden="true" />
-            <img className="photo-main" src={assetUrl(round.photos[0])} alt={net.phase === "reveal" ? round.city : "Office photo"} />
-          </div>
+          <PhotoCarousel
+            photos={round.photos}
+            alt={net.phase === "reveal" ? round.city : "Office photo"}
+          />
           <div>
             <div className="kicker">
               Stop {net.round + 1} of {net.totalRounds}

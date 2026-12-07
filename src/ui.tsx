@@ -1,22 +1,70 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type PointerEvent, type ReactNode } from "react";
 import { assetUrl } from "./base";
 import { cloudLabel, cloudTokens } from "./cloud";
 import type { PublicPlayer } from "./engine";
 
-const INK = ["#0070F2", "#1D2D3E", "#256F3A", "#E76500", "#7858FF"];
+const INK = ["#0070F2", "#00144A", "#256F3A", "#E76500", "#7858FF"];
 
-export function Photos({ photos, alt, children }: { photos: string[]; alt: string; children?: ReactNode }) {
+export function Photos({
+  photos,
+  alt,
+  credit,
+  children,
+}: {
+  photos: string[];
+  alt: string;
+  credit?: string;
+  children?: ReactNode;
+}) {
+  const count = Math.min(4, photos.length);
+  const layout = count <= 1 ? "one" : count === 2 ? "two" : count === 3 ? "three" : "four";
+  const tiles = photos.slice(0, count);
+  return (
+    <div className={"photo-wrap collage collage-" + layout}>
+      {tiles.map((src, i) => (
+        <img
+          key={src}
+          className={"tile tile-" + i}
+          src={assetUrl(src)}
+          alt={i === 0 ? alt : ""}
+        />
+      ))}
+      {credit ? <p className="collage-credit">{credit}</p> : null}
+      {children}
+    </div>
+  );
+}
+
+export function PhotoCarousel({ photos, alt }: { photos: string[]; alt: string }) {
   const [index, setIndex] = useState(0);
+  const startX = useRef<number | null>(null);
   const key = photos.join("|");
   useEffect(() => setIndex(0), [key]);
   useEffect(() => {
     if (photos.length < 2) return;
-    const timer = setInterval(() => setIndex((n) => (n + 1) % photos.length), 5500);
+    const timer = setInterval(() => setIndex((n) => (n + 1) % photos.length), 3000);
     return () => clearInterval(timer);
-  }, [key, photos.length]);
+  }, [key, photos.length, index]);
   const src = assetUrl(photos[Math.min(index, photos.length - 1)] ?? photos[0]);
+  function onPointerDown(event: PointerEvent<HTMLDivElement>) {
+    startX.current = event.clientX;
+  }
+  function onPointerUp(event: PointerEvent<HTMLDivElement>) {
+    if (startX.current == null || photos.length < 2) return;
+    const dx = event.clientX - startX.current;
+    startX.current = null;
+    if (dx > 40) setIndex((n) => (n - 1 + photos.length) % photos.length);
+    else if (dx < -40) setIndex((n) => (n + 1) % photos.length);
+  }
   return (
-    <div className="photo-wrap">
+    <div
+      className="phone-photo"
+      onPointerDown={onPointerDown}
+      onPointerUp={onPointerUp}
+      onPointerCancel={() => {
+        startX.current = null;
+      }}
+    >
       <img className="photo-backdrop" src={src} alt="" aria-hidden="true" />
       <img className="photo-main" src={src} alt={alt} />
       {photos.length > 1 && (
@@ -31,7 +79,6 @@ export function Photos({ photos, alt, children }: { photos: string[]; alt: strin
           ))}
         </div>
       )}
-      {children}
     </div>
   );
 }
