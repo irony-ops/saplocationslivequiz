@@ -1,3 +1,5 @@
+import { isDrawingDataUrl } from "./draw";
+
 export const BASE_POINTS = 1000;
 export const BONUS_POINTS = 500;
 export const BONUS_MS = 20_000;
@@ -6,8 +8,18 @@ export const TAP_INTRO_MS = 4_000;
 export const TAP_MS = 10_000;
 export const TAP_PRIZES = [500, 300, 200] as const;
 export const EMOJIS = ["👋", "🎉", "😂", "❤️", "🔥", "👏", "🚀", "☕"] as const;
+export const DRAW_MS = 60_000;
 
-export type Phase = "lobby" | "question" | "reveal" | "tap-intro" | "tap-play" | "tap-result" | "done";
+export type Phase =
+  | "lobby"
+  | "question"
+  | "reveal"
+  | "tap-intro"
+  | "tap-play"
+  | "tap-result"
+  | "draw-play"
+  | "draw-gallery"
+  | "done";
 
 export type Player = {
   id: string;
@@ -40,6 +52,10 @@ export type GameState = {
   tapStartedAt: number;
   tapScored: boolean;
   tapDone: boolean;
+  drawStartedAt: number;
+  drawDone: boolean;
+  drawings: { id: string; img: string }[];
+  drawOrder: string[];
   rev: number;
 };
 
@@ -73,6 +89,10 @@ export type PublicState = {
   tapStartedAt: number;
   tapCounts: { id: string; name: string; count: number }[];
   tapAwards: { id: string; name: string; place: number; points: number; count: number }[];
+  drawStartedAt: number;
+  drawSubmittedCount: number;
+  drawSubmittedIds: string[];
+  drawImages: string[];
 };
 
 export type UpMessage =
@@ -81,7 +101,9 @@ export type UpMessage =
   | { t: "answer"; id: string; round: number; choice: number }
   | { t: "reflect"; id: string; round: number; text: string }
   | { t: "emoji"; id: string; emoji: string }
-  | { t: "taps"; id: string; count: number };
+  | { t: "taps"; id: string; count: number }
+  | { t: "draw"; id: string; img: string }
+  | { t: "draw-part"; id: string; part: number; parts: number; body: string };
 
 export function pointsFor(correct: boolean, elapsedMs: number): number {
   if (!correct) return 0;
@@ -121,6 +143,10 @@ export function createGame(totalRounds: number, reflectionMode = true): GameStat
     tapStartedAt: 0,
     tapScored: false,
     tapDone: false,
+    drawStartedAt: 0,
+    drawDone: false,
+    drawings: [],
+    drawOrder: [],
     rev: 1,
   };
 }
@@ -298,6 +324,10 @@ export function next(state: GameState, now: number) {
       bump(state);
       return;
     }
+    if (state.round === 1 && !state.drawDone) {
+      beginDraw(state, now);
+      return;
+    }
     if (state.round + 1 >= state.totalRounds) {
       state.phase = "done";
       bump(state);
@@ -315,7 +345,65 @@ export function next(state: GameState, now: number) {
     }
     beginQuestion(state, now, state.round + 1);
     bump(state);
+    return;
   }
+  if (state.phase === "draw-gallery") {
+    if (state.round + 1 >= state.totalRounds) {
+      state.phase = "done";
+      bump(state);
+      return;
+    }
+    beginQuestion(state, now, state.round + 1);
+    bump(state);
+  }
+}
+
+function beginDraw(state: GameState, now: number) {
+  state.phase = "draw-play";
+  state.drawStartedAt = now;
+  state.drawDone = false;
+  state.drawings = [];
+  state.drawOrder = [];
+  bump(state);
+}
+
+export function submitDrawing(state: GameState, id: string, img: string, now: number) {
+  if (state.phase !== "draw-play") return;
+  const player = state.players.find((p) => p.id === id);
+  if (!player) return;
+  if (!isSafeDrawing(img)) return;
+  const existing = state.drawings.find((item) => item.id === id);
+  if (existing) existing.img = img;
+  else state.drawings.push({ id, img });
+  player.lastSeen = now;
+  bump(state);
+}
+
+export function finishDraw(state: GameState, now: number) {
+  if (state.phase !== "draw-play") return;
+  state.phase = "draw-gallery";
+  state.drawDone = true;
+  void now;
+  const ids = state.drawings.map((item) => item.id);
+  // Stable shuffle from a simple mix so tests can still inspect length, not order.
+  for (let i = ids.length - 1; i > 0; i -= 1) {
+    const j = (i * 17 + ids[i].charCodeAt(0)) % (i + 1);
+    const tmp = ids[i];
+    ids[i] = ids[j];
+    ids[j] = tmp;
+  }
+  state.drawOrder = ids;
+  bump(state);
+}
+
+export function galleryImages(state: GameState): string[] {
+  const byId = new Map(state.drawings.map((item) => [item.id, item.img]));
+  const order = state.drawOrder.length ? state.drawOrder : state.drawings.map((item) => item.id);
+  return order.map((id) => byId.get(id)).filter((img): img is string => Boolean(img));
+}
+
+export function isSafeDrawing(img: string): boolean {
+  return isDrawingDataUrl(img);
 }
 
 export function startTapPlay(state: GameState, now: number) {
@@ -366,6 +454,7 @@ export function applyUp(state: GameState, msg: UpMessage, now: number) {
   else if (msg.t === "answer") answer(state, msg.id, msg.round, msg.choice, now);
   else if (msg.t === "reflect") reflect(state, msg.id, msg.round, msg.text, now);
   else if (msg.t === "taps") reportTaps(state, msg.id, msg.count, now);
+  else if (msg.t === "draw") submitDrawing(state, msg.id, msg.img, now);
 }
 
 export function toPublic(state: GameState, room: string, now: number): PublicState {
@@ -414,6 +503,11 @@ export function toPublic(state: GameState, room: string, now: number): PublicSta
       ? state.players.map((p) => ({ id: p.id, name: p.name, count: p.tapCount ?? 0 }))
       : [],
     tapAwards,
+    drawStartedAt: state.drawStartedAt,
+    drawSubmittedCount: state.drawings.length,
+    drawSubmittedIds: state.phase === "draw-play" || state.phase === "draw-gallery" ? state.drawings.map((item) => item.id) : [],
+    // Images stay off the retained state message so a full room does not blow the broker.
+    drawImages: [],
   };
 }
 

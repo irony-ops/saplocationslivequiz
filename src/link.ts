@@ -8,7 +8,8 @@ export type LinkStatus = {
   broker: string;
 };
 
-export type DownMessage = PublicState | { t: "closed"; room: string };
+export type GalleryItem = { t: "gallery-item"; room: string; index: number; total: number; img: string };
+export type DownMessage = PublicState | { t: "closed"; room: string } | GalleryItem;
 
 type PeerLike = { destroy: () => void };
 
@@ -123,6 +124,17 @@ export function hostLink(
     publishState(next: PublicState) {
       publishRaw(JSON.stringify(next));
     },
+    publishEvent(msg: GalleryItem) {
+      const raw = JSON.stringify(msg);
+      mqtt.publish(state, raw, false);
+      for (const send of sends) {
+        try {
+          send(raw);
+        } catch {
+          sends.delete(send);
+        }
+      }
+    },
     closeRoom() {
       publishRaw(JSON.stringify({ t: "closed", room }));
     },
@@ -163,7 +175,7 @@ export function playerLink(
     onMessage: (topic, payload) => {
       if (topic !== state) return;
       const msg = parse(payload) as DownMessage | null;
-      if (msg && (msg.t === "state" || msg.t === "closed")) onMessage(msg);
+      if (msg && (msg.t === "state" || msg.t === "closed" || msg.t === "gallery-item")) onMessage(msg);
     },
   });
   mqtt.subscribe(state);
@@ -194,7 +206,7 @@ export function playerLink(
           });
           conn.on("data", (data) => {
             const msg = (typeof data === "string" ? parse(data) : data) as DownMessage | null;
-            if (msg && (msg.t === "state" || msg.t === "closed")) onMessage(msg);
+            if (msg && (msg.t === "state" || msg.t === "closed" || msg.t === "gallery-item")) onMessage(msg);
           });
           conn.on("error", () => {
             status.direct = "down";

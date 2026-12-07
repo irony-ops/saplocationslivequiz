@@ -1,8 +1,37 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import type { Quiz, Round } from "./content";
-import { BONUS_MS, TAP_INTRO_MS, TAP_MS, isEmoji, type PublicState } from "./engine";
+import { chunkDrawing } from "./draw";
+import { DrawCanvas, DrawGallery, type DrawCanvasHandle } from "./draw-ui";
+import { BONUS_MS, DRAW_MS, TAP_INTRO_MS, TAP_MS, isEmoji, type PublicState } from "./engine";
 import { playerLink, type LinkStatus, type PlayerLink } from "./link";
 import { EmojiPad, letterStyle, PhotoCarousel } from "./ui";
+
+function demoPublic(phase: "draw-play" | "draw-gallery", t0: number): PublicState {
+  return {
+    t: "state",
+    room: "demo1",
+    rev: 1,
+    phase,
+    reflectionMode: true,
+    round: 1,
+    totalRounds: 6,
+    questionStartedAt: t0,
+    players: [],
+    answeredCount: 0,
+    correct: null,
+    counts: null,
+    reflections: [],
+    history: [],
+    tapIntroAt: 0,
+    tapStartedAt: 0,
+    tapCounts: [],
+    tapAwards: [],
+    drawStartedAt: t0,
+    drawSubmittedCount: phase === "draw-gallery" ? 16 : 0,
+    drawSubmittedIds: [],
+    drawImages: [],
+  };
+}
 
 function playerKey(): string {
   const key = "saploc-player-id";
@@ -40,6 +69,21 @@ export function PlayApp({ quiz }: { quiz: Quiz }) {
   const tapsRef = useRef(0);
   const sentTaps = useRef(0);
   const [taps, setTaps] = useState(0);
+  const [sentDraw, setSentDraw] = useState(false);
+  const [gallery, setGallery] = useState<string[]>([]);
+  const canvasRef = useRef<DrawCanvasHandle | null>(null);
+  const demoKind = useState(() => new URLSearchParams(location.search).get("demo"))[0];
+  const isDrawDemo = demoKind === "draw" || demoKind === "draw-gallery";
+
+  useEffect(() => {
+    if (!isDrawDemo) return;
+    const t0 = Date.now();
+    setRoom("demo1");
+    setName("Leon");
+    setReady(true);
+    setStatus({ relay: "up", direct: "off", broker: "demo" });
+    setNet(demoPublic(demoKind === "draw-gallery" ? "draw-gallery" : "draw-play", t0));
+  }, [isDrawDemo, demoKind]);
 
   useEffect(() => {
     if (!room) return;
@@ -62,7 +106,7 @@ export function PlayApp({ quiz }: { quiz: Quiz }) {
   }, []);
 
   useEffect(() => {
-    if (!room) return;
+    if (!room || isDrawDemo) return;
     revRef.current = -1;
     setNet(null);
     setClosed(false);
@@ -71,6 +115,14 @@ export function PlayApp({ quiz }: { quiz: Quiz }) {
       (message) => {
         if (message.t === "closed") {
           setClosed(true);
+          return;
+        }
+        if (message.t === "gallery-item") {
+          setGallery((list) => {
+            const next = list.slice();
+            next[message.index] = message.img;
+            return next;
+          });
           return;
         }
         if (message.room !== room || message.rev < revRef.current) return;
@@ -87,7 +139,7 @@ export function PlayApp({ quiz }: { quiz: Quiz }) {
   }, [room]);
 
   useEffect(() => {
-    if (!ready || !room) return;
+    if (!ready || !room || isDrawDemo) return;
     const sendJoin = () => linkRef.current?.send({ t: "join", id, name });
     sendJoin();
     const timer = setInterval(() => {
@@ -142,6 +194,24 @@ export function PlayApp({ quiz }: { quiz: Quiz }) {
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [net?.phase]);
+
+  useEffect(() => {
+    if (net?.phase === "draw-play") setSentDraw(false);
+    if (net?.phase === "draw-play") setGallery([]);
+  }, [net?.phase]);
+
+  useEffect(() => {
+    if (net?.phase !== "draw-play" || sentDraw) return;
+    if (now < net.drawStartedAt + DRAW_MS) return;
+    void canvasRef.current?.submit();
+  }, [net?.phase, net?.drawStartedAt, now, sentDraw]);
+
+  function sendDrawing(dataUrl: string) {
+    if (sentDraw) return;
+    setSentDraw(true);
+    const parts = chunkDrawing(id, dataUrl);
+    for (const part of parts) linkRef.current?.send(part);
+  }
 
   function sendEmoji(emoji: string) {
     if (!isEmoji(emoji)) return;
@@ -298,7 +368,7 @@ export function PlayApp({ quiz }: { quiz: Quiz }) {
         <section className="card">
           <h1>You’re in, {name}.</h1>
           <p>
-            {net.players.length} {net.players.length === 1 ? "person is" : "people are"} here. Eyes up — the host starts
+            {net.players.length} {net.players.length === 1 ? "person is" : "people are"} here. Eyes up. The host starts
             the journey.
           </p>
           {net.reflectionMode && <p>After each city there is a short anonymous prompt.</p>}
@@ -312,7 +382,7 @@ export function PlayApp({ quiz }: { quiz: Quiz }) {
             <>
               <p className="kicker">Tap battle</p>
               <h1>Get ready</h1>
-              <p>Tap the button — or the space bar on a laptop — as fast as you can for 10 seconds.</p>
+              <p>Tap the button, or the space bar on a laptop, as fast as you can for 10 seconds.</p>
               <div className="tap-clock">
                 {Math.max(1, Math.ceil((TAP_INTRO_MS - (now - net.tapIntroAt)) / 1000))}
               </div>
@@ -347,6 +417,38 @@ export function PlayApp({ quiz }: { quiz: Quiz }) {
                 You tapped {net.players.find((player) => player.id === id)?.tapCount ?? taps} times.
                 {net.tapAwards[0] ? ` ${net.tapAwards[0].name} won with ${net.tapAwards[0].count}.` : ""}
               </p>
+            </>
+          )}
+        </section>
+      )}
+
+      {room && ready && net && (net.phase === "draw-play" || net.phase === "draw-gallery") && (
+        <section className="card" data-testid="draw-player">
+          {net.phase === "draw-play" && !(sentDraw || net.drawSubmittedIds.includes(id)) && (
+            <>
+              <p className="kicker" data-testid="draw-timer">
+                {Math.max(0, Math.ceil((net.drawStartedAt + DRAW_MS - now) / 1000))}s left
+              </p>
+              <h1>Draw how your year went</h1>
+              <DrawCanvas ref={canvasRef} onSubmit={sendDrawing} />
+            </>
+          )}
+          {net.phase === "draw-play" && (sentDraw || net.drawSubmittedIds.includes(id)) && (
+            <>
+              <p className="kicker">Sent</p>
+              <h1>Got it</h1>
+              <p>Look at the host screen. The gallery opens when the minute is up.</p>
+            </>
+          )}
+          {net.phase === "draw-gallery" && (
+            <>
+              <p className="kicker">Anonymous gallery</p>
+              <h1>How the year went</h1>
+              {gallery.filter(Boolean).length ? (
+                <DrawGallery images={gallery.filter(Boolean)} />
+              ) : (
+                <p>Look at the host screen for the full gallery.</p>
+              )}
             </>
           )}
         </section>
@@ -412,7 +514,7 @@ export function PlayApp({ quiz }: { quiz: Quiz }) {
                 <>
                   <p className="prompt">{round.prompt}</p>
                   <label>
-                    Anonymous — a few words
+                    Anonymous, a few words
                     <textarea
                       maxLength={140}
                       value={note}
@@ -441,7 +543,7 @@ export function PlayApp({ quiz }: { quiz: Quiz }) {
             {quiz.rounds.map((stop) => (
               <li key={stop.city}>
                 {stop.city}
-                {net.reflectionMode ? ` — ${stop.prompt}` : ""}
+                {net.reflectionMode ? `: ${stop.prompt}` : ""}
               </li>
             ))}
           </ol>

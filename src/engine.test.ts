@@ -3,7 +3,9 @@ import {
   answer,
   createGame,
   join,
+  finishDraw,
   finishTap,
+  galleryImages,
   next,
   pointsFor,
   reflect,
@@ -11,9 +13,11 @@ import {
   reveal,
   start,
   startTapPlay,
+  submitDrawing,
   tapBattleAwards,
   toPublic,
 } from "./engine";
+import { chunkDrawing, isDrawingDataUrl, makeAssembler } from "./draw";
 import { cloudTokens } from "./cloud";
 
 assert.equal(pointsFor(true, 0), 1500);
@@ -78,9 +82,27 @@ assert.equal(g.players[0].tapCount, 0);
 answer(g, "b", 1, 2, 42_000);
 reveal(g, 2, 43_000);
 assert.equal(g.players[1].score, 1800); // 300 tap prize + 1500 quiz
+const TINY_JPEG = "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQEASABIAAD/2wBDAP//////////////////////////////////////////////////////////////////////////////////////wgALCAABAAEBAREA/8QAFBABAAAAAAAAAAAAAAAAAAAAAP/aAAgBAQABPxA=";
+
 next(g, 44_000);
-assert.equal(g.phase, "done");
+assert.equal(g.phase, "draw-play");
 assert.equal(g.history.length, 2);
+submitDrawing(g, "a", TINY_JPEG, 44_100);
+submitDrawing(g, "a", "data:text/plain;base64,aaaa", 44_150);
+submitDrawing(g, "b", TINY_JPEG, 44_200);
+submitDrawing(g, "z", TINY_JPEG, 44_200);
+assert.equal(g.drawings.length, 2);
+const drawn = toPublic(g, "room", 44_200);
+assert.equal(drawn.drawSubmittedCount, 2);
+assert.deepEqual(drawn.drawImages, []);
+assert.equal(drawn.drawSubmittedIds.includes("a"), true);
+assert.equal(JSON.stringify(drawn).includes(TINY_JPEG), false);
+finishDraw(g, 104_000);
+assert.equal(g.phase, "draw-gallery");
+assert.equal(galleryImages(g).length, 2);
+assert.equal(galleryImages(g).every((img) => img.startsWith("data:image/jpeg")), true);
+next(g, 105_000);
+assert.equal(g.phase, "done");
 
 const during = createGame(1, true);
 join(during, "x", "Xi", 1);
@@ -134,5 +156,18 @@ answer(short, "a", 0, 0, 3);
 reveal(short, 0, 4);
 next(short, 5);
 assert.equal(short.phase, "done");
+
+assert.equal(isDrawingDataUrl(TINY_JPEG), true);
+assert.equal(isDrawingDataUrl("data:image/png;base64,xxx="), false);
+const parts = chunkDrawing("a", "Z".repeat(20_000), 8_000);
+assert.equal(parts.length, 3);
+assert.equal(parts[0].t, "draw-part");
+const assemble = makeAssembler();
+let ready: string | null = null;
+for (const part of parts) {
+  if (part.t === "draw-part") ready = assemble(part.id, part.part, part.parts, part.body);
+}
+assert.equal(ready, "Z".repeat(20_000));
+assert.equal(chunkDrawing("a", TINY_JPEG, 8_000)[0].t, "draw");
 
 console.log("engine ok");

@@ -3,11 +3,14 @@ import { useEffect, useRef, useState } from "react";
 import { assetUrl, isLocalHost, joinLink } from "./base";
 import type { Quiz } from "./content";
 import {
+  DRAW_MS,
   TAP_INTRO_MS,
   TAP_MS,
   applyUp,
   createGame,
+  finishDraw,
   finishTap,
+  galleryImages,
   isEmoji,
   join,
   next,
@@ -17,10 +20,13 @@ import {
   setReflectionMode,
   start,
   startTapPlay,
+  submitDrawing,
   toPublic,
   type GameState,
 } from "./engine";
+import { makeAssembler, makeDemoDrawing } from "./draw";
 import { hostLink, type HostLink, type LinkStatus } from "./link";
+import { DrawGallery } from "./draw-ui";
 import { Bars, EmojiLayer, Leaderboard, Photos, TapRace, TapWinner, WordCloud, type FloatingEmoji } from "./ui";
 
 function snapshot(game: GameState): GameState {
@@ -29,6 +35,10 @@ function snapshot(game: GameState): GameState {
     players: game.players.map((player) => ({ ...player })),
     reflections: game.reflections.map((item) => ({ ...item })),
     history: game.history.map((item) => ({ ...item, reflections: item.reflections.slice() })),
+    drawings: (game.drawings ?? []).map((item) => ({ ...item })),
+    drawOrder: (game.drawOrder ?? []).slice(),
+    drawStartedAt: game.drawStartedAt ?? 0,
+    drawDone: game.drawDone ?? false,
   };
 }
 
@@ -47,6 +57,7 @@ export function HostApp({ quiz }: { quiz: Quiz }) {
   const linkRef = useRef<HostLink | null>(null);
   const floatId = useRef(0);
   const tapDirty = useRef(false);
+  const assembleDraw = useRef(makeAssembler());
 
   useEffect(() => {
     const code = sessionStorage.getItem("saploc-host-active");
@@ -98,7 +109,7 @@ export function HostApp({ quiz }: { quiz: Quiz }) {
   }
 
   useEffect(() => {
-    if (!game || (game.phase !== "tap-intro" && game.phase !== "tap-play")) return;
+    if (!game || (game.phase !== "tap-intro" && game.phase !== "tap-play" && game.phase !== "draw-play")) return;
     const timer = setInterval(() => setNow(Date.now()), 100);
     return () => clearInterval(timer);
   }, [game?.phase]);
@@ -139,7 +150,18 @@ export function HostApp({ quiz }: { quiz: Quiz }) {
         clearInterval(pub);
       };
     }
-  }, [game?.phase, game?.tapIntroAt, game?.tapStartedAt]);
+    if (current.phase === "draw-play") {
+      const wait = Math.max(0, current.drawStartedAt + DRAW_MS - Date.now()) + 1500;
+      const timer = setTimeout(() => {
+        const nextGame = gameRef.current;
+        if (!nextGame || nextGame.phase !== "draw-play") return;
+        finishDraw(nextGame, Date.now());
+        commit(nextGame);
+        broadcastGallery(nextGame);
+      }, wait);
+      return () => clearTimeout(timer);
+    }
+  }, [game?.phase, game?.tapIntroAt, game?.tapStartedAt, game?.drawStartedAt]);
 
   useEffect(() => {
     function onKey(event: KeyboardEvent) {
@@ -148,7 +170,7 @@ export function HostApp({ quiz }: { quiz: Quiz }) {
       if (event.key === "r" || event.key === "R") doReveal();
       if (event.key === "n" || event.key === "N") {
         const phase = gameRef.current?.phase;
-        if (phase === "reveal" || phase === "tap-result") {
+        if (phase === "reveal" || phase === "tap-result" || phase === "draw-play" || phase === "draw-gallery") {
           event.preventDefault();
           doNext();
         }
@@ -198,6 +220,13 @@ export function HostApp({ quiz }: { quiz: Quiz }) {
           tapDirty.current = true;
           return;
         }
+        if (message.t === "draw-part") {
+          const img = assembleDraw.current(message.id, message.part, message.parts, message.body);
+          if (!img) return;
+          submitDrawing(current, message.id, img, Date.now());
+          commit(current, code);
+          return;
+        }
         applyUp(current, message, Date.now());
         commit(current, code);
       },
@@ -233,9 +262,27 @@ export function HostApp({ quiz }: { quiz: Quiz }) {
     commit(current);
   }
 
+  function broadcastGallery(current: GameState) {
+    const code = roomRef.current;
+    if (!code) return;
+    const images = galleryImages(current);
+    images.forEach((img, index) => {
+      window.setTimeout(() => {
+        linkRef.current?.publishEvent({ t: "gallery-item", room: code, index, total: images.length, img });
+      }, index * 40);
+    });
+  }
+
   function doNext() {
     const current = gameRef.current;
-    if (!current || (current.phase !== "reveal" && current.phase !== "tap-result")) return;
+    if (!current) return;
+    if (current.phase === "draw-play") {
+      finishDraw(current, Date.now());
+      commit(current);
+      broadcastGallery(current);
+      return;
+    }
+    if (current.phase !== "reveal" && current.phase !== "tap-result" && current.phase !== "draw-gallery") return;
     next(current, Date.now());
     setShowList(false);
     commit(current);
@@ -250,7 +297,7 @@ export function HostApp({ quiz }: { quiz: Quiz }) {
 
   useEffect(() => {
     const kind = new URLSearchParams(location.search).get("demo");
-    if (kind !== "emoji" && kind !== "tap" && kind !== "tap-win") return;
+    if (kind !== "emoji" && kind !== "tap" && kind !== "tap-win" && kind !== "draw" && kind !== "draw-gallery") return;
     const people: [string, string][] = [
       ["d1", "Mara"],
       ["d2", "Jonas"],
@@ -260,6 +307,22 @@ export function HostApp({ quiz }: { quiz: Quiz }) {
     const t0 = Date.now();
     const demoGame = createGame(quiz.rounds.length, true);
     for (const [id, name] of people) join(demoGame, id, name, t0);
+    if (kind === "draw" || kind === "draw-gallery") {
+      const doodles = Array.from({ length: kind === "draw-gallery" ? 16 : 2 }, (_, index) => ({
+        id: `g${index + 1}`,
+        img: makeDemoDrawing(index + 4),
+      }));
+      if (kind === "draw") {
+        demoGame.phase = "draw-play";
+        demoGame.drawStartedAt = t0;
+        demoGame.drawings = doodles;
+      } else {
+        demoGame.phase = "draw-play";
+        demoGame.drawStartedAt = t0;
+        demoGame.drawings = doodles;
+        finishDraw(demoGame, t0);
+      }
+    }
     if (kind === "tap" || kind === "tap-win") {
       start(demoGame, t0);
       const correct = quiz.rounds[0]?.correct ?? 0;
@@ -337,6 +400,8 @@ export function HostApp({ quiz }: { quiz: Quiz }) {
               ? `Stop ${game.round + 1} of ${quiz.rounds.length}`
               : game?.phase === "tap-intro" || game?.phase === "tap-play" || game?.phase === "tap-result"
                 ? "Tap battle"
+                : game?.phase === "draw-play" || game?.phase === "draw-gallery"
+                  ? "Draw how your year went"
                 : game?.phase === "done"
                   ? quiz.journeyTitle
                   : "Host screen · share this tab"}
@@ -388,7 +453,7 @@ export function HostApp({ quiz }: { quiz: Quiz }) {
               <p>
                 Votes travel over a public relay on port 443, which usually passes an office proxy. The page also tries a
                 direct phone-to-phone link. SAP VPN often blocks that direct link. If both fail, join a phone hotspot and
-                reload. The QR code only works when this address itself is reachable — an internal GitHub Pages site is
+                reload. The QR code only works when this address itself is reachable. An internal GitHub Pages site is
                 invisible off the SAP network.
               </p>
             </details>
@@ -487,6 +552,29 @@ export function HostApp({ quiz }: { quiz: Quiz }) {
               awards={toPublic(game, room, now).tapAwards}
               rows={game.players.map((player) => ({ id: player.id, name: player.name, count: player.tapCount ?? 0 }))}
             />
+          )}
+        </section>
+      ) : game.phase === "draw-play" || game.phase === "draw-gallery" ? (
+        <section className="draw-stage">
+          {game.phase === "draw-play" && (
+            <div data-testid="draw-host">
+              <p className="kicker">After Walldorf</p>
+              <h1>Draw how your year went</h1>
+              <p className="lede">One minute. No names on the gallery, just the drawings.</p>
+              <div className="tap-clock" data-testid="draw-timer">
+                {Math.max(0, Math.ceil((game.drawStartedAt + DRAW_MS - now) / 1000))}
+              </div>
+              <p className="draw-count" data-testid="draw-count">
+                {game.drawings.length} submitted
+              </p>
+            </div>
+          )}
+          {game.phase === "draw-gallery" && (
+            <>
+              <p className="kicker">Anonymous gallery</p>
+              <h1>How the year went</h1>
+              <DrawGallery images={galleryImages(game)} />
+            </>
           )}
         </section>
       ) : game.phase === "done" ? (
@@ -618,6 +706,10 @@ export function HostApp({ quiz }: { quiz: Quiz }) {
                 ? "Phones and laptops tap as fast as they can. Scores land at the end."
                 : game.phase === "tap-result"
                   ? "Bonus points are on the board. N or the button moves on to stop 2."
+                  : game.phase === "draw-play"
+                    ? "Drawings come in silently. The gallery opens when the minute is up, or press N."
+                    : game.phase === "draw-gallery"
+                      ? "Drawings are anonymous. N or the button moves on."
                   : game.reflectionMode
                     ? "Reflections are anonymous. N or the button moves on."
                     : "N or the button moves on."}
@@ -629,6 +721,10 @@ export function HostApp({ quiz }: { quiz: Quiz }) {
           ) : game.phase === "tap-intro" || game.phase === "tap-play" ? (
             <button className="btn" disabled>
               Tapping…
+            </button>
+          ) : game.phase === "draw-play" ? (
+            <button className="btn" data-testid="next" onClick={doNext}>
+              Show gallery
             </button>
           ) : (
             <button className="btn" data-testid="next" onClick={doNext}>

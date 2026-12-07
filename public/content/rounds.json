@@ -56,7 +56,7 @@
         "San Ramon"
       ],
       "correct": 0,
-      "fact": "SAP Labs Silicon Valley is in Stanford Research Park, at 3410 Hillview Avenue — just next to the buildings in the photos.",
+      "fact": "SAP Labs Silicon Valley is in Stanford Research Park, at 3410 Hillview Avenue, just next to the buildings in the photos.",
       "credit": "BrokenSphere / Wikimedia Commons, CC BY-SA 3.0",
       "creditUrl": "",
       "prompt": "Which new tool or idea surprised you most in 2026?",
@@ -81,7 +81,7 @@
       "fact": "SAP Czech Republic is in the Metronom building at Bucharova 2817/11, Prague 5.",
       "credit": "VitVit / Wikimedia Commons, CC BY-SA 4.0 · VitVit / Wikimedia Commons, CC BY-SA 4.0 · VitVit / Wikimedia Commons, CC BY-SA 4.0 · JiriMatejicek / Wikimedia Commons, CC BY-SA 4.0",
       "creditUrl": "",
-      "prompt": "What was our toughest moment this year — and what did we take from it?",
+      "prompt": "What was our toughest moment this year, and what did we take from it?",
       "photos": [
         "photos/round-07-metronom-front.jpg",
         "photos/round-07-metronom-plaza.jpg",

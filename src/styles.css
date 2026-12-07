@@ -726,6 +726,84 @@ textarea { min-height: 5.5rem; resize: vertical; }
   .tap-fill { transition: none; }
 }
 
+
+.draw-stage {
+  min-height: 0;
+  padding: 1.2rem 4vw 1.4rem;
+  color: #fff;
+  display: flex;
+  flex-direction: column;
+  gap: 0.7rem;
+}
+.draw-stage h1 {
+  font-weight: 700;
+  font-size: clamp(2.4rem, 5vw, 4.2rem);
+  line-height: 0.95;
+  margin: 0;
+  letter-spacing: -0.03em;
+}
+.draw-count {
+  font-weight: 700;
+  font-size: 1.35rem;
+}
+.draw-gallery {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+  gap: 8px;
+  overflow: auto;
+  min-height: 0;
+  flex: 1;
+  align-content: start;
+}
+.draw-gallery.many { grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 6px; }
+.draw-gallery img {
+  width: 100%;
+  aspect-ratio: 1;
+  object-fit: contain;
+  background: #fff;
+  border-radius: 10px;
+}
+.draw-tools { display: grid; gap: 0.7rem; }
+.draw-frame {
+  background: #fff;
+  border-radius: 16px;
+  overflow: hidden;
+  border: 1px solid rgba(0, 112, 242, 0.16);
+  line-height: 0;
+}
+.draw-frame canvas {
+  width: 100%;
+  height: auto;
+  display: block;
+  touch-action: none;
+  cursor: crosshair;
+  background: #fff;
+}
+.draw-palette { display: flex; gap: 0.4rem; flex-wrap: wrap; }
+.swatch {
+  width: 36px;
+  height: 36px;
+  border-radius: 99px;
+  border: 3px solid transparent;
+  padding: 0;
+}
+.swatch.on { border-color: var(--blue-bright); box-shadow: 0 0 0 2px #fff, 0 0 0 4px var(--blue); }
+.draw-actions { display: flex; flex-wrap: wrap; gap: 0.4rem; }
+.draw-actions .btn.ghost.on,
+.player .draw-actions .btn.ghost.on {
+  background: var(--card-blue-2);
+  border-color: var(--blue);
+  color: var(--navy);
+}
+.player .draw-actions .btn.ghost,
+.player .draw-tools .btn.ghost {
+  color: var(--ink);
+  border: 1px solid var(--line-strong);
+  background: #fff;
+  min-height: 40px;
+  padding: 0.4rem 0.75rem;
+}
+
 @media (max-width: 980px) {
   .lobby, .stage, .reveal-layout, .done-layout { grid-template-columns: 1fr; }
   .ticket { grid-template-columns: 120px 1fr; }
